@@ -39,6 +39,13 @@ describe('serialize', () => {
       expect(encodeDate(null)).toBeNull();
       expect(encodeDate(undefined)).toBeUndefined();
     });
+
+    it('pads years below 1000 to four digits', () => {
+      const date = new Date(2000, 5, 15);
+      date.setFullYear(50);
+      expect(encodeDate(date)).toBe('0050-06-15');
+      expect(decodeDate(encodeDate(date))!.getFullYear()).toBe(50);
+    });
   });
 
   describe('decodeDate', () => {
@@ -65,6 +72,16 @@ describe('serialize', () => {
     it('handles malformed input', () => {
       const result = decodeDate('foo-one-two');
       expect(result).toBe(null);
+    });
+
+    it('does not map years 0-99 to 1900-1999', () => {
+      const result = decodeDate('0050-06-15') as Date;
+      expect(result.getFullYear()).toBe(50);
+      expect(result.getMonth()).toBe(5);
+      expect(result.getDate()).toBe(15);
+      expect((decodeDate('0050') as Date).getFullYear()).toBe(50);
+      // two-digit years keep the existing new Date() behaviour
+      expect((decodeDate('50-06-15') as Date).getFullYear()).toBe(1950);
     });
 
     it('handles array of values', () => {
@@ -296,6 +313,12 @@ describe('serialize', () => {
       expect(encodeNumericArray(null)).toBeNull();
       expect(encodeNumericArray([])).toEqual([]);
     });
+
+    it('round-trips null entries', () => {
+      const encoded = encodeNumericArray([1, null, 2]);
+      expect(encoded).toEqual(['1', '', '2']);
+      expect(decodeNumericArray(encoded)).toEqual([1, null, 2]);
+    });
   });
 
   describe('decodeNumericArray', () => {
@@ -425,6 +448,18 @@ describe('serialize', () => {
 
     it('handles array of values', () => {
       expect(decodeObject(['foo-bar', 'jim-grill'])).toEqual({ foo: 'bar' });
+    });
+
+    it('treats the key-value separator as a plain string', () => {
+      const encoded = encodeObject({ a: '1', b: '2' }, '.', ',');
+      expect(decodeObject(encoded, '.', ',')).toEqual({ a: '1', b: '2' });
+      expect(decodeObject('a|1,b|2', '|', ',')).toEqual({ a: '1', b: '2' });
+      expect(decodeObject('a+1,b+2', '+', ',')).toEqual({ a: '1', b: '2' });
+      expect(decodeObject('a.1.5,b', '.', ',')).toEqual({
+        a: '1.5',
+        b: undefined,
+      });
+      expect(decodeNumericObject('a.1,b.2', '.', ',')).toEqual({ a: 1, b: 2 });
     });
   });
 
