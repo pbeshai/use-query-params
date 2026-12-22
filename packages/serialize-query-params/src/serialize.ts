@@ -63,7 +63,11 @@ export function encodeDate(
   const month = date.getMonth() + 1;
   const day = date.getDate();
 
-  return `${year}-${month < 10 ? `0${month}` : month}-${
+  // pad years 0-999 to four digits so they decode back to the same year
+  const yearStr =
+    year >= 0 && year < 1000 ? `000${year}`.slice(-4) : String(year);
+
+  return `${yearStr}-${month < 10 ? `0${month}` : month}-${
     day < 10 ? `0${day}` : day
   }`;
 }
@@ -99,6 +103,13 @@ export function decodeDate(
 
   if (isNaN(decoded.getTime())) {
     return null;
+  }
+
+  // new Date() maps years 0-99 to 1900-1999, undo that for four-digit
+  // years such as '0050' (as produced by encodeDate)
+  const year = +parts[0];
+  if (parts[0].length >= 4 && year >= 0 && year < 100) {
+    decoded.setFullYear(decoded.getFullYear() - 1900);
   }
 
   return decoded;
@@ -400,7 +411,7 @@ export function encodeNumericArray(
     return array;
   }
 
-  return array.map(String);
+  return array.map((d) => (d == null ? '' : String(d)));
 }
 
 /**
@@ -540,10 +551,15 @@ export function decodeObject(
 
   const obj: { [key: string]: string } = {};
 
-  const keyValSeparatorRegExp = new RegExp(`${keyValSeparator}(.*)`);
   objStr.split(entrySeparator).forEach((entryStr) => {
-    const [key, value] = entryStr.split(keyValSeparatorRegExp);
-    obj[key] = value;
+    // split on the first separator only, treating it as a plain string
+    const separatorIndex = entryStr.indexOf(keyValSeparator);
+    if (separatorIndex === -1) {
+      obj[entryStr] = undefined as any;
+    } else {
+      const key = entryStr.slice(0, separatorIndex);
+      obj[key] = entryStr.slice(separatorIndex + keyValSeparator.length);
+    }
   });
 
   return obj;
