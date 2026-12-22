@@ -11,7 +11,7 @@
     "src"
   ],
   "scripts": {
-    "build": "package-bundler --copyPackageJson --rewritePackageJson --tsconfigPath ./tsconfig.build.json",
+    "build": "package-bundler --copyPackageJson --rewritePackageJson --tsconfigPath ./tsconfig.build.json --platform neutral && node scripts/verify-build.cjs",
     "clean": "rimraf dist",
     "dev": "NODE_ENV=development tsc -w",
     "prepublishOnly": "npm-run-all test-all clean build",
